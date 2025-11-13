@@ -1,0 +1,38 @@
+-- NOTE: Run 03_create_s3_stage.sql first to set up S3STAGE
+
+-- Set context
+USE WAREHOUSE FIRST_WAREHOUSE;
+USE DATABASE E_DB;
+USE SCHEMA ECOMMERCE;
+
+-- Create target table for auto-ingest from S3
+CREATE OR REPLACE TABLE E_DB.ECOMMERCE.S3TABLE (
+	INVOICENO VARCHAR(38),
+	STOCKCODE VARCHAR(38),
+	DESCRIPTION VARCHAR(60),
+	QUANTITY NUMBER(38,0),
+	INVOICEDATE TIMESTAMP,
+	UNITPRICE NUMBER(38,0),
+	CUSTOMERID VARCHAR(10),
+	COUNTRY VARCHAR(20)
+);
+
+-- Create Snowpipe for automatic S3 ingestion
+CREATE OR REPLACE PIPE E_DB.ECOMMERCE.S3_PIPE AUTO_INGEST = TRUE
+AS COPY INTO E_DB.ECOMMERCE.S3TABLE 
+FROM @S3STAGE
+FILE_FORMAT = (FORMAT_NAME = E_DB.ECOMMERCE.ECOMMERCECSVFORMAT)
+ON_ERROR = CONTINUE;
+
+-- List all pipes
+SHOW PIPES;
+
+-- Get notification channel for S3 event configuration
+-- Copy the notification_channel value and configure in AWS S3 bucket event notification
+
+-- Check pipe status and execution history
+SELECT SYSTEM$PIPE_STATUS('E_DB.ECOMMERCE.S3_PIPE');
+
+-- Verify data loaded into table
+SELECT COUNT(*) FROM E_DB.ECOMMERCE.S3TABLE;
+SELECT * FROM E_DB.ECOMMERCE.S3TABLE LIMIT 10;
